@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import {
   Activity,
@@ -7,7 +7,6 @@ import {
   GitBranch,
   Layers,
   Moon,
-  Play,
   Sun,
   Terminal,
   Zap,

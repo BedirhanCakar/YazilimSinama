@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import contextlib
 import json
+import logging
 import os
 import queue
 import subprocess
@@ -219,8 +221,8 @@ class FastIsolatedWorker:
         try:
             for line in stream:
                 out_q.put(line)
-        except Exception:
-            pass
+        except OSError as exc:
+            logging.getLogger(__name__).debug("Worker stdout stream closed: %s", exc)
         finally:
             out_q.put(None)
 
@@ -230,11 +232,9 @@ class FastIsolatedWorker:
 
     def _kill_worker(self) -> None:
         if self._proc is not None:
-            try:
+            with contextlib.suppress(OSError, subprocess.SubprocessError):
                 self._proc.kill()
                 self._proc.wait(timeout=1.0)
-            except Exception:
-                pass
             self._proc = None
 
     def evaluate(
@@ -317,7 +317,5 @@ class FastIsolatedWorker:
     def close(self) -> None:
         with self._lock:
             self._kill_worker()
-            try:
+            with contextlib.suppress(OSError):
                 self._tmp_dir.cleanup()
-            except Exception:
-                pass
