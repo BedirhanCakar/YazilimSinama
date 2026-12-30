@@ -295,13 +295,15 @@ export const BatchReportsView: React.FC = () => {
                 </thead>
                 <tbody>
                   {comparison.map((row) => (
-                    <tr
-                      key={row.job_id}
-                      style={{ cursor: "pointer" }}
-                      onClick={() => setActiveJobId(row.job_id)}
-                    >
-                      <td className="mono" style={{ fontWeight: 600 }}>
-                        {row.dataset_name}
+                    <tr key={row.job_id}>
+                      <td className="mono">
+                        <button
+                          type="button"
+                          className="link-btn mono"
+                          onClick={() => setActiveJobId(row.job_id)}
+                        >
+                          {row.dataset_name}
+                        </button>
                       </td>
                       <td>
                         <span className="role-badge mono">{row.dataset_role}</span>
@@ -404,13 +406,19 @@ export const BatchReportsView: React.FC = () => {
                     <tr
                       key={j.job_id}
                       style={{
-                        cursor: "pointer",
                         background:
                           activeJobId === j.job_id ? "var(--bg-active)" : undefined,
                       }}
-                      onClick={() => setActiveJobId(j.job_id)}
                     >
-                      <td className="mono">#{j.job_id}</td>
+                      <td className="mono">
+                        <button
+                          type="button"
+                          className="link-btn mono"
+                          onClick={() => setActiveJobId(j.job_id)}
+                        >
+                          #{j.job_id}
+                        </button>
+                      </td>
                       <td className="mono">{j.dataset_name}</td>
                       <td>
                         <span className={statusTag(j.status)}>{j.status}</span>
@@ -421,7 +429,7 @@ export const BatchReportsView: React.FC = () => {
                       <td className="mono" style={{ textAlign: "right" }}>
                         {j.avg_line_coverage.toFixed(1)}%
                       </td>
-                      <td onClick={(e) => e.stopPropagation()}>
+                      <td>
                         <div className="toolbar-group">
                           <a
                             className="btn"

@@ -145,13 +145,15 @@ export const BottomTestResultsPanel: React.FC<BottomTestResultsPanelProps> = ({
                 </thead>
                 <tbody>
                   {coverage.function_tree.map((fn) => (
-                    <tr
-                      key={`${fn.name}-${fn.start_line}`}
-                      style={{ cursor: "pointer" }}
-                      onClick={() => onJumpToLine(fn.start_line)}
-                    >
-                      <td className="mono" style={{ fontWeight: 600 }}>
-                        {fn.name}
+                    <tr key={`${fn.name}-${fn.start_line}`}>
+                      <td className="mono">
+                        <button
+                          type="button"
+                          className="link-btn mono"
+                          onClick={() => onJumpToLine(fn.start_line)}
+                        >
+                          {fn.name}
+                        </button>
                       </td>
                       <td className="mono" style={{ color: "var(--text-secondary)" }}>
                         {fn.node_type}
@@ -262,13 +264,17 @@ export const BottomTestResultsPanel: React.FC<BottomTestResultsPanelProps> = ({
               </thead>
               <tbody>
                 {mutation.mutants.map((m) => (
-                  <tr
-                    key={m.mutant_id}
-                    style={{ cursor: "pointer" }}
-                    onClick={() => onJumpToLine(m.lineno)}
-                  >
+                  <tr key={m.mutant_id}>
                     <td className="mono">{m.mutant_id}</td>
-                    <td className="mono">L{m.lineno}</td>
+                    <td className="mono">
+                      <button
+                        type="button"
+                        className="link-btn mono"
+                        onClick={() => onJumpToLine(m.lineno)}
+                      >
+                        L{m.lineno}
+                      </button>
+                    </td>
                     <td className="mono" style={{ color: "var(--text-secondary)" }}>
                       {m.operator}
                     </td>

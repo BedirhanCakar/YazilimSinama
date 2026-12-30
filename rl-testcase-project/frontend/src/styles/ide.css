@@ -325,6 +325,11 @@ body,
 }
 
 .dataset-row {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   padding: 5px 7px;
   border: 1px solid transparent;
   border-radius: 2px;
@@ -354,13 +359,35 @@ body,
 }
 
 .sample-row {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   padding: 5px 8px;
+  border: none;
   border-bottom: 1px solid var(--border);
   cursor: pointer;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 6px;
+}
+
+.link-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.link-btn:hover {
+  color: var(--accent);
+  text-decoration: underline;
 }
 
 .sample-row:hover {

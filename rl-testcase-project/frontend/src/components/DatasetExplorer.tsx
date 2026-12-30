@@ -83,7 +83,8 @@ export const DatasetExplorer: React.FC<DatasetExplorerProps> = ({
           datasets.map((ds) => {
             const isActive = ds.name === selectedDataset;
             return (
-              <div
+              <button
+                type="button"
                 key={ds.name}
                 className={`dataset-row ${isActive ? "active" : ""}`}
                 onClick={() => onSelectDataset(ds.name)}
@@ -94,6 +95,7 @@ export const DatasetExplorer: React.FC<DatasetExplorerProps> = ({
                     justifyContent: "space-between",
                     alignItems: "center",
                     gap: 4,
+                    width: "100%",
                   }}
                 >
                   <span className="mono" style={{ fontWeight: 600, fontSize: 12 }}>
@@ -110,6 +112,7 @@ export const DatasetExplorer: React.FC<DatasetExplorerProps> = ({
                     color: "var(--text-secondary)",
                     display: "flex",
                     justifyContent: "space-between",
+                    width: "100%",
                   }}
                 >
                   <span>
@@ -117,7 +120,7 @@ export const DatasetExplorer: React.FC<DatasetExplorerProps> = ({
                   </span>
                   <span>{ds.file_size_mb.toFixed(2)} MB</span>
                 </div>
-              </div>
+              </button>
             );
           })
         )}
@@ -146,7 +149,8 @@ export const DatasetExplorer: React.FC<DatasetExplorerProps> = ({
           filteredSamples.map((item) => {
             const isSelected = selectedSampleId === item.item_id;
             return (
-              <div
+              <button
+                type="button"
                 key={item.item_id}
                 className={`sample-row ${isSelected ? "active" : ""}`}
                 onClick={() => onSelectSample(item)}
@@ -186,7 +190,7 @@ export const DatasetExplorer: React.FC<DatasetExplorerProps> = ({
                 {item.reference_test && (
                   <span className="tag tag-neutral mono">test</span>
                 )}
-              </div>
+              </button>
             );
           })
         )}
