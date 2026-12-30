@@ -41,6 +41,11 @@ class DatasetReaderFactory:
 
     def get_reader(self, dataset_name: str) -> DatasetReaderStrategy:
         key = dataset_name.strip().lower()
+        aliases = {
+            "67_phython_code_small_dataset": "small_dataset",
+            "67_phython_code_small_dataset.xlsx": "small_dataset",
+        }
+        key = aliases.get(key, key)
         if key not in self._readers:
             raise ValueError(
                 f"Unknown dataset '{dataset_name}'. "

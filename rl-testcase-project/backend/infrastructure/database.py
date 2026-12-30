@@ -117,6 +117,49 @@ CREATE TABLE IF NOT EXISTS rl_generation_runs (
     step_history_json TEXT NOT NULL,
     FOREIGN KEY (run_id) REFERENCES analysis_runs(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS batch_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    dataset_id INTEGER NOT NULL,
+    dataset_role TEXT NOT NULL,
+    split TEXT NOT NULL,
+    status TEXT NOT NULL,
+    include_mutation INTEGER NOT NULL DEFAULT 0,
+    total_items INTEGER NOT NULL DEFAULT 0,
+    processed_items INTEGER NOT NULL DEFAULT 0,
+    success_count INTEGER NOT NULL DEFAULT 0,
+    error_count INTEGER NOT NULL DEFAULT 0,
+    avg_line_coverage REAL NOT NULL DEFAULT 0.0,
+    avg_branch_coverage REAL NOT NULL DEFAULT 0.0,
+    avg_test_count REAL NOT NULL DEFAULT 0.0,
+    avg_compilation_rate REAL NOT NULL DEFAULT 0.0,
+    avg_mutation_score REAL,
+    total_execution_time_ms REAL NOT NULL DEFAULT 0.0,
+    avg_execution_time_ms REAL NOT NULL DEFAULT 0.0,
+    started_at TEXT NOT NULL,
+    finished_at TEXT,
+    error_message TEXT,
+    FOREIGN KEY (dataset_id) REFERENCES datasets(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS batch_run_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    batch_run_id INTEGER NOT NULL,
+    external_id TEXT NOT NULL,
+    function_name TEXT,
+    status TEXT NOT NULL,
+    line_coverage REAL NOT NULL DEFAULT 0.0,
+    branch_coverage REAL NOT NULL DEFAULT 0.0,
+    test_count INTEGER NOT NULL DEFAULT 0,
+    passed_tests INTEGER NOT NULL DEFAULT 0,
+    failed_tests INTEGER NOT NULL DEFAULT 0,
+    compilation_rate REAL NOT NULL DEFAULT 0.0,
+    mutation_score REAL,
+    execution_time_ms REAL NOT NULL DEFAULT 0.0,
+    error_message TEXT,
+    generated_test_code TEXT,
+    FOREIGN KEY (batch_run_id) REFERENCES batch_runs(id) ON DELETE CASCADE
+);
 """
 
 

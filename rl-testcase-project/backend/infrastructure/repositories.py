@@ -6,6 +6,8 @@ from dataclasses import asdict
 from datetime import datetime, timezone
 
 from backend.domain.entities import (
+    BatchRunItemResult,
+    BatchRunSummary,
     CodeMetricsResult,
     CoverageEvaluationResult,
     GraphAnalysisResult,
@@ -321,3 +323,266 @@ class SQLiteAnalysisRepository(AnalysisRepositoryInterface):
                     ),
                 )
             return run_id
+
+    # ------------------------------------------------------------------
+    # US-6: Batch Runs & Items (3NF)
+    # ------------------------------------------------------------------
+
+    def create_batch_run(
+        self,
+        dataset_name: str,
+        dataset_role: str,
+        file_path: str,
+        split: str,
+        include_mutation: bool,
+        total_items: int,
+    ) -> int:
+        dataset_id = self.upsert_dataset(dataset_name, dataset_role, file_path)
+        now = datetime.now(timezone.utc).isoformat()
+        with self._db.get_connection() as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO batch_runs (
+                    dataset_id, dataset_role, split, status, include_mutation,
+                    total_items, started_at
+                )
+                VALUES (?, ?, ?, 'queued', ?, ?, ?)
+                """,
+                (dataset_id, dataset_role, split, 1 if include_mutation else 0, total_items, now),
+            )
+            return int(cur.lastrowid)
+
+    def update_batch_run_status(
+        self,
+        job_id: int,
+        status: str,
+        total_items: int | None = None,
+        error_message: str | None = None,
+    ) -> None:
+        finished_at = (
+            datetime.now(timezone.utc).isoformat()
+            if status in ("completed", "failed")
+            else None
+        )
+        with self._db.get_connection() as conn:
+            if total_items is not None:
+                conn.execute(
+                    """
+                    UPDATE batch_runs
+                    SET status = ?, total_items = ?, error_message = ?, finished_at = COALESCE(?, finished_at)
+                    WHERE id = ?
+                    """,
+                    (status, total_items, error_message, finished_at, job_id),
+                )
+            else:
+                conn.execute(
+                    """
+                    UPDATE batch_runs
+                    SET status = ?, error_message = ?, finished_at = COALESCE(?, finished_at)
+                    WHERE id = ?
+                    """,
+                    (status, error_message, finished_at, job_id),
+                )
+
+    def add_batch_run_item(self, job_id: int, item: BatchRunItemResult) -> None:
+        with self._db.get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO batch_run_items (
+                    batch_run_id, external_id, function_name, status,
+                    line_coverage, branch_coverage, test_count, passed_tests, failed_tests,
+                    compilation_rate, mutation_score, execution_time_ms,
+                    error_message, generated_test_code
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    job_id,
+                    item.external_id,
+                    item.function_name,
+                    item.status,
+                    item.line_coverage,
+                    item.branch_coverage,
+                    item.test_count,
+                    item.passed_tests,
+                    item.failed_tests,
+                    item.compilation_rate,
+                    item.mutation_score,
+                    item.execution_time_ms,
+                    item.error_message,
+                    item.generated_test_code,
+                ),
+            )
+
+            agg = conn.execute(
+                """
+                SELECT
+                    COUNT(*) AS processed,
+                    SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END) AS succ,
+                    SUM(CASE WHEN status != 'success' THEN 1 ELSE 0 END) AS errs,
+                    AVG(CASE WHEN status = 'success' THEN line_coverage END) AS avg_lc,
+                    AVG(CASE WHEN status = 'success' THEN branch_coverage END) AS avg_bc,
+                    AVG(CASE WHEN status = 'success' THEN test_count END) AS avg_tc,
+                    AVG(CASE WHEN status = 'success' THEN compilation_rate END) AS avg_cr,
+                    AVG(CASE WHEN status = 'success' AND mutation_score IS NOT NULL THEN mutation_score END) AS avg_ms,
+                    SUM(execution_time_ms) AS tot_time,
+                    AVG(execution_time_ms) AS avg_time
+                FROM batch_run_items
+                WHERE batch_run_id = ?
+                """,
+                (job_id,),
+            ).fetchone()
+
+            conn.execute(
+                """
+                UPDATE batch_runs
+                SET processed_items = ?,
+                    success_count = ?,
+                    error_count = ?,
+                    avg_line_coverage = ?,
+                    avg_branch_coverage = ?,
+                    avg_test_count = ?,
+                    avg_compilation_rate = ?,
+                    avg_mutation_score = ?,
+                    total_execution_time_ms = ?,
+                    avg_execution_time_ms = ?
+                WHERE id = ?
+                """,
+                (
+                    int(agg["processed"] or 0),
+                    int(agg["succ"] or 0),
+                    int(agg["errs"] or 0),
+                    round(float(agg["avg_lc"] or 0.0), 2),
+                    round(float(agg["avg_bc"] or 0.0), 2),
+                    round(float(agg["avg_tc"] or 0.0), 2),
+                    round(float(agg["avg_cr"] or 0.0), 2),
+                    round(float(agg["avg_ms"]), 2) if agg["avg_ms"] is not None else None,
+                    round(float(agg["tot_time"] or 0.0), 4),
+                    round(float(agg["avg_time"] or 0.0), 4),
+                    job_id,
+                ),
+            )
+
+    @staticmethod
+    def _row_to_batch_summary(
+        row,
+        items: list[BatchRunItemResult] | None = None,
+    ) -> BatchRunSummary:
+        total = int(row["total_items"])
+        processed = int(row["processed_items"])
+        progress = round((processed / total) * 100.0, 2) if total > 0 else (
+            100.0 if row["status"] == "completed" else 0.0
+        )
+        return BatchRunSummary(
+            job_id=int(row["id"]),
+            dataset_name=str(row["dataset_name"]),
+            dataset_role=str(row["dataset_role"]),
+            split=str(row["split"]),
+            status=str(row["status"]),
+            include_mutation=bool(row["include_mutation"]),
+            total_items=total,
+            processed_items=processed,
+            progress_percent=min(100.0, progress),
+            success_count=int(row["success_count"]),
+            error_count=int(row["error_count"]),
+            avg_line_coverage=float(row["avg_line_coverage"]),
+            avg_branch_coverage=float(row["avg_branch_coverage"]),
+            avg_test_count=float(row["avg_test_count"]),
+            avg_compilation_rate=float(row["avg_compilation_rate"]),
+            avg_mutation_score=(
+                float(row["avg_mutation_score"])
+                if row["avg_mutation_score"] is not None
+                else None
+            ),
+            total_execution_time_ms=float(row["total_execution_time_ms"]),
+            avg_execution_time_ms=float(row["avg_execution_time_ms"]),
+            started_at=str(row["started_at"]),
+            finished_at=str(row["finished_at"]) if row["finished_at"] else None,
+            error_message=str(row["error_message"]) if row["error_message"] else None,
+            items=items or [],
+        )
+
+    def list_batch_runs(self, limit: int = 50) -> list[BatchRunSummary]:
+        with self._db.get_connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT b.*, d.name AS dataset_name
+                FROM batch_runs b
+                JOIN datasets d ON d.id = b.dataset_id
+                ORDER BY b.id DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+            return [self._row_to_batch_summary(r) for r in rows]
+
+    def get_batch_run(
+        self,
+        job_id: int,
+        include_items: bool = True,
+    ) -> BatchRunSummary | None:
+        with self._db.get_connection() as conn:
+            row = conn.execute(
+                """
+                SELECT b.*, d.name AS dataset_name
+                FROM batch_runs b
+                JOIN datasets d ON d.id = b.dataset_id
+                WHERE b.id = ?
+                """,
+                (job_id,),
+            ).fetchone()
+            if row is None:
+                return None
+
+            items: list[BatchRunItemResult] = []
+            if include_items:
+                item_rows = conn.execute(
+                    """
+                    SELECT *
+                    FROM batch_run_items
+                    WHERE batch_run_id = ?
+                    ORDER BY id ASC
+                    """,
+                    (job_id,),
+                ).fetchall()
+                items = [
+                    BatchRunItemResult(
+                        external_id=str(ir["external_id"]),
+                        function_name=ir["function_name"],
+                        status=str(ir["status"]),
+                        line_coverage=float(ir["line_coverage"]),
+                        branch_coverage=float(ir["branch_coverage"]),
+                        test_count=int(ir["test_count"]),
+                        passed_tests=int(ir["passed_tests"]),
+                        failed_tests=int(ir["failed_tests"]),
+                        compilation_rate=float(ir["compilation_rate"]),
+                        mutation_score=(
+                            float(ir["mutation_score"])
+                            if ir["mutation_score"] is not None
+                            else None
+                        ),
+                        execution_time_ms=float(ir["execution_time_ms"]),
+                        error_message=ir["error_message"],
+                        generated_test_code=str(ir["generated_test_code"] or ""),
+                    )
+                    for ir in item_rows
+                ]
+            return self._row_to_batch_summary(row, items=items)
+
+    def get_latest_completed_by_dataset(self) -> list[BatchRunSummary]:
+        with self._db.get_connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT b.*, d.name AS dataset_name
+                FROM batch_runs b
+                JOIN datasets d ON d.id = b.dataset_id
+                WHERE b.id IN (
+                    SELECT MAX(id)
+                    FROM batch_runs
+                    WHERE status = 'completed'
+                    GROUP BY dataset_id
+                )
+                ORDER BY d.name ASC
+                """
+            ).fetchall()
+            return [self._row_to_batch_summary(r) for r in rows]

@@ -220,3 +220,67 @@ class RLModelInfoResponse(BaseModel):
     model_size_kb: float
     algorithm: str
     training_report: dict[str, Any] | None
+
+
+class BatchStartRequest(BaseModel):
+    dataset_name: str = Field(..., description="Dataset key: testgenevallite, testgeneval, humaneval, small_dataset.")
+    split: str | None = Field(default=None, description="Optional dataset split.")
+    limit: int | None = Field(default=5, ge=1, le=500, description="Max samples to evaluate (null for default full).")
+    include_mutation: bool = Field(default=False, description="Run real AST mutation testing per sample.")
+    max_steps: int = Field(default=15, ge=5, le=40, description="PPO step budget per sample.")
+
+
+class BatchRunItemResponse(BaseModel):
+    external_id: str
+    function_name: str | None
+    status: str
+    line_coverage: float
+    branch_coverage: float
+    test_count: int
+    passed_tests: int
+    failed_tests: int
+    compilation_rate: float
+    mutation_score: float | None
+    execution_time_ms: float
+    error_message: str | None
+    generated_test_code: str
+
+
+class BatchRunSummaryResponse(BaseModel):
+    job_id: int
+    dataset_name: str
+    dataset_role: str
+    split: str
+    status: str
+    include_mutation: bool
+    total_items: int
+    processed_items: int
+    progress_percent: float
+    success_count: int
+    error_count: int
+    avg_line_coverage: float
+    avg_branch_coverage: float
+    avg_test_count: float
+    avg_compilation_rate: float
+    avg_mutation_score: float | None
+    total_execution_time_ms: float
+    avg_execution_time_ms: float
+    started_at: str
+    finished_at: str | None
+    error_message: str | None
+    items: list[BatchRunItemResponse] = Field(default_factory=list)
+
+
+class CodePredictionRequest(BaseModel):
+    source_code: str = Field(..., description="Python source code to predict test count & defect risk.")
+
+
+class CodePredictionResponse(BaseModel):
+    valid: bool
+    estimated_optimum_test_count: int
+    estimated_defect_count: float
+    halstead_defect_estimate: float
+    risk_level: str
+    model_used: str
+    factors: dict[str, Any]
+    error: str | None

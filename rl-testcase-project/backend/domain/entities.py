@@ -253,3 +253,64 @@ class RLGenerationResult:
     execution_time_ms: float = 0.0
     mutation_score: float | None = None
     error: str | None = None
+
+
+@dataclass(frozen=True)
+class BatchRunItemResult:
+    """Single item result inside a US-6 batch evaluation run."""
+
+    external_id: str
+    function_name: str | None
+    status: str  # "success", "error", "timeout"
+    line_coverage: float = 0.0
+    branch_coverage: float = 0.0
+    test_count: int = 0
+    passed_tests: int = 0
+    failed_tests: int = 0
+    compilation_rate: float = 0.0
+    mutation_score: float | None = None
+    execution_time_ms: float = 0.0
+    error_message: str | None = None
+    generated_test_code: str = ""
+
+
+@dataclass(frozen=True)
+class BatchRunSummary:
+    """Summary metadata & aggregated metrics for a US-6 batch evaluation job."""
+
+    job_id: int
+    dataset_name: str
+    dataset_role: str
+    split: str
+    status: str  # "queued", "running", "completed", "failed"
+    include_mutation: bool
+    total_items: int
+    processed_items: int
+    progress_percent: float
+    success_count: int
+    error_count: int
+    avg_line_coverage: float
+    avg_branch_coverage: float
+    avg_test_count: float
+    avg_compilation_rate: float
+    avg_mutation_score: float | None
+    total_execution_time_ms: float
+    avg_execution_time_ms: float
+    started_at: str
+    finished_at: str | None = None
+    error_message: str | None = None
+    items: list[BatchRunItemResult] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class CodePredictionResult:
+    """Optional: Code-metrics-based optimum test count & estimated defect count prediction."""
+
+    valid: bool
+    estimated_optimum_test_count: int = 0
+    estimated_defect_count: float = 0.0
+    halstead_defect_estimate: float = 0.0
+    risk_level: str = "Low"  # "Low", "Medium", "High"
+    model_used: str = ""
+    factors: dict[str, float | int | str] = field(default_factory=dict)
+    error: str | None = None

@@ -4,10 +4,15 @@ from dataclasses import asdict
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
 
 from backend.api.schemas import (
     AnalyzeCodeRequest,
+    BatchRunSummaryResponse,
+    BatchStartRequest,
     CodeMetricsResponse,
+    CodePredictionRequest,
+    CodePredictionResponse,
     CoverageEvaluationResponse,
     DatasetItemResponse,
     DatasetSummaryResponse,
@@ -19,11 +24,13 @@ from backend.api.schemas import (
     RLGenerationResponse,
     RLModelInfoResponse,
 )
+from backend.application.batch_evaluation_service import BatchEvaluationService
 from backend.application.coverage_service import CoverageEvaluationService
 from backend.application.dataset_service import DatasetService
 from backend.application.graph_service import AstGraphService
 from backend.application.metrics_service import RadonMetricsService
 from backend.application.mutation_service import MutationEvaluationService
+from backend.application.prediction_service import CodePredictionService
 from backend.application.rl_generation_service import RLGenerationService, RLModelLoader
 from backend.infrastructure.database import DatabaseManager
 from backend.infrastructure.datasets.factory import DatasetReaderFactory
@@ -81,6 +88,19 @@ def get_rl_service(
         repository=repo,
         subprocess_timeout=3.0,
     )
+
+
+def get_batch_service(
+    repo: SQLiteAnalysisRepository = Depends(get_repository),
+) -> BatchEvaluationService:
+    return BatchEvaluationService(
+        factory=DatasetReaderFactory(),
+        repository=repo,
+    )
+
+
+def get_prediction_service() -> CodePredictionService:
+    return CodePredictionService()
 
 
 @router.get("/datasets", response_model=list[DatasetSummaryResponse])
@@ -235,3 +255,75 @@ def generate_rl_tests(
         external_id=payload.external_id,
     )
     return RLGenerationResponse(**asdict(result))
+
+
+@router.post("/batch/start", response_model=BatchRunSummaryResponse)
+def start_batch_evaluation(
+    payload: BatchStartRequest,
+    service: BatchEvaluationService = Depends(get_batch_service),
+) -> BatchRunSummaryResponse:
+    try:
+        summary = service.start_batch(
+            dataset_name=payload.dataset_name,
+            split=payload.split,
+            limit=payload.limit,
+            include_mutation=payload.include_mutation,
+            max_steps=payload.max_steps,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return BatchRunSummaryResponse(**asdict(summary))
+
+
+@router.get("/batch/jobs", response_model=list[BatchRunSummaryResponse])
+def list_batch_jobs(
+    limit: int = Query(default=50, ge=1, le=200),
+    service: BatchEvaluationService = Depends(get_batch_service),
+) -> list[BatchRunSummaryResponse]:
+    return [BatchRunSummaryResponse(**asdict(j)) for j in service.list_jobs(limit=limit)]
+
+
+@router.get("/batch/comparison", response_model=list[BatchRunSummaryResponse])
+def get_batch_comparison(
+    service: BatchEvaluationService = Depends(get_batch_service),
+) -> list[BatchRunSummaryResponse]:
+    return [BatchRunSummaryResponse(**asdict(j)) for j in service.get_comparison()]
+
+
+@router.get("/batch/jobs/{job_id}", response_model=BatchRunSummaryResponse)
+def get_batch_job_detail(
+    job_id: int,
+    service: BatchEvaluationService = Depends(get_batch_service),
+) -> BatchRunSummaryResponse:
+    job = service.get_job(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail=f"Batch job {job_id} not found.")
+    return BatchRunSummaryResponse(**asdict(job))
+
+
+@router.get("/batch/jobs/{job_id}/export")
+def export_batch_job(
+    job_id: int,
+    format: str = Query(default="csv", alias="format"),
+    service: BatchEvaluationService = Depends(get_batch_service),
+) -> Response:
+    try:
+        content, media_type, filename = service.export_job(job_id=job_id, fmt=format)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/analyze/predict", response_model=CodePredictionResponse)
+def predict_code_metrics(
+    payload: CodePredictionRequest,
+    service: CodePredictionService = Depends(get_prediction_service),
+) -> CodePredictionResponse:
+    result = service.predict(source_code=payload.source_code)
+    return CodePredictionResponse(**asdict(result))
