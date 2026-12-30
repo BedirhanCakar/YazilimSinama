@@ -167,3 +167,56 @@ class FullEvaluationResponse(BaseModel):
     mutation: MutationEvaluationResponse
     total_execution_time_ms: float
     error: str | None
+
+
+class RLGenerateRequest(BaseModel):
+    source_code: str = Field(..., description="Target Python source code.")
+    existing_test_code: str | None = Field(default=None, description="Optional existing pytest code.")
+    entry_point: str | None = Field(default=None, description="Optional target function name.")
+    max_steps: int = Field(default=20, ge=5, le=60, description="RL generation step budget.")
+    include_mutation: bool = Field(default=False, description="Optionally run mutation testing.")
+    dataset_name: str | None = Field(default=None, description="Optional dataset key.")
+    external_id: str | None = Field(default=None, description="Optional sample ID.")
+
+
+class RLStepHistoryResponse(BaseModel):
+    step: int
+    action: int
+    action_name: str
+    args_repr: str
+    new_lines: int
+    new_arcs: int
+    cumulative_line_coverage: float
+    cumulative_branch_coverage: float
+    reward: float
+
+
+class RLGenerationResponse(BaseModel):
+    valid: bool
+    timed_out: bool
+    function_name: str | None
+    generated_test_code: str
+    step_history: list[RLStepHistoryResponse]
+    line_coverage: float
+    branch_coverage: float
+    total_lines: int
+    covered_lines: int
+    missed_lines: int
+    covered_line_numbers: list[int]
+    missed_line_numbers: list[int]
+    total_tests: int
+    passed_tests: int
+    failed_tests: int
+    compilation_rate: float
+    execution_time_ms: float
+    mutation_score: float | None
+    error: str | None
+
+
+class RLModelInfoResponse(BaseModel):
+    model_loaded: bool
+    model_exists: bool
+    model_path: str
+    model_size_kb: float
+    algorithm: str
+    training_report: dict[str, Any] | None

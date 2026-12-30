@@ -15,12 +15,16 @@ from backend.api.schemas import (
     FullEvaluationResponse,
     GraphAnalysisResponse,
     MutationEvaluationResponse,
+    RLGenerateRequest,
+    RLGenerationResponse,
+    RLModelInfoResponse,
 )
 from backend.application.coverage_service import CoverageEvaluationService
 from backend.application.dataset_service import DatasetService
 from backend.application.graph_service import AstGraphService
 from backend.application.metrics_service import RadonMetricsService
 from backend.application.mutation_service import MutationEvaluationService
+from backend.application.rl_generation_service import RLGenerationService, RLModelLoader
 from backend.infrastructure.database import DatabaseManager
 from backend.infrastructure.datasets.factory import DatasetReaderFactory
 from backend.infrastructure.execution.subprocess_runner import SubprocessTestRunner
@@ -66,6 +70,16 @@ def get_mutation_service(
     return MutationEvaluationService(
         runner=SubprocessTestRunner(timeout_seconds=3.0),
         repository=repo,
+    )
+
+
+def get_rl_service(
+    repo: SQLiteAnalysisRepository = Depends(get_repository),
+) -> RLGenerationService:
+    return RLGenerationService(
+        model_loader=RLModelLoader(),
+        repository=repo,
+        subprocess_timeout=3.0,
     )
 
 
@@ -197,3 +211,27 @@ def evaluate_full(
         total_execution_time_ms=total_ms,
         error=error_msg,
     )
+
+
+@router.get("/rl/model-info", response_model=RLModelInfoResponse)
+def get_rl_model_info(
+    service: RLGenerationService = Depends(get_rl_service),
+) -> RLModelInfoResponse:
+    return RLModelInfoResponse(**service.get_model_info())
+
+
+@router.post("/rl/generate", response_model=RLGenerationResponse)
+def generate_rl_tests(
+    payload: RLGenerateRequest,
+    service: RLGenerationService = Depends(get_rl_service),
+) -> RLGenerationResponse:
+    result = service.generate(
+        source_code=payload.source_code,
+        existing_test_code=payload.existing_test_code,
+        entry_point=payload.entry_point,
+        max_steps=payload.max_steps,
+        include_mutation=payload.include_mutation,
+        dataset_name=payload.dataset_name,
+        external_id=payload.external_id,
+    )
+    return RLGenerationResponse(**asdict(result))

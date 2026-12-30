@@ -10,6 +10,7 @@ from backend.domain.entities import (
     CoverageEvaluationResult,
     GraphAnalysisResult,
     MutationEvaluationResult,
+    RLGenerationResult,
 )
 from backend.domain.interfaces import AnalysisRepositoryInterface
 from backend.infrastructure.database import DatabaseManager
@@ -267,6 +268,56 @@ class SQLiteAnalysisRepository(AnalysisRepositoryInterface):
                         result.mutation_score,
                         result.execution_time_ms,
                         json.dumps([asdict(m) for m in result.mutants], ensure_ascii=False),
+                    ),
+                )
+            return run_id
+
+    def save_rl_generation(
+        self,
+        source_code: str,
+        result: RLGenerationResult,
+        dataset_name: str | None = None,
+        external_id: str | None = None,
+    ) -> int:
+        now = datetime.now(timezone.utc).isoformat()
+        code_hash = _hash_code(source_code)
+        status = "timeout" if result.timed_out else ("success" if result.valid else "error")
+
+        with self._db.get_connection() as conn:
+            sample_id = self._resolve_sample_id(conn, source_code, dataset_name, external_id)
+            cur = conn.execute(
+                """
+                INSERT INTO analysis_runs (sample_id, analysis_type, code_hash, status, error_message, created_at)
+                VALUES (?, 'rl_generation', ?, ?, ?, ?)
+                """,
+                (sample_id, code_hash, status, result.error, now),
+            )
+            run_id = int(cur.lastrowid)
+
+            if result.valid:
+                conn.execute(
+                    """
+                    INSERT INTO rl_generation_runs (
+                        run_id, function_name, generated_test_code,
+                        line_coverage, branch_coverage, total_tests,
+                        passed_tests, failed_tests, compilation_rate,
+                        mutation_score, execution_time_ms, step_history_json
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        run_id,
+                        result.function_name,
+                        result.generated_test_code,
+                        result.line_coverage,
+                        result.branch_coverage,
+                        result.total_tests,
+                        result.passed_tests,
+                        result.failed_tests,
+                        result.compilation_rate,
+                        result.mutation_score,
+                        result.execution_time_ms,
+                        json.dumps([asdict(s) for s in result.step_history], ensure_ascii=False),
                     ),
                 )
             return run_id

@@ -101,6 +101,22 @@ CREATE TABLE IF NOT EXISTS mutation_results (
     mutants_json TEXT NOT NULL,
     FOREIGN KEY (run_id) REFERENCES analysis_runs(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS rl_generation_runs (
+    run_id INTEGER PRIMARY KEY,
+    function_name TEXT,
+    generated_test_code TEXT NOT NULL,
+    line_coverage REAL NOT NULL,
+    branch_coverage REAL NOT NULL,
+    total_tests INTEGER NOT NULL,
+    passed_tests INTEGER NOT NULL,
+    failed_tests INTEGER NOT NULL,
+    compilation_rate REAL NOT NULL,
+    mutation_score REAL,
+    execution_time_ms REAL NOT NULL,
+    step_history_json TEXT NOT NULL,
+    FOREIGN KEY (run_id) REFERENCES analysis_runs(id) ON DELETE CASCADE
+);
 """
 
 

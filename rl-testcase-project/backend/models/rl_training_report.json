@@ -1,0 +1,128 @@
+{
+  "trained_at": "2026-12-30T15:21:13.135234+00:00",
+  "algorithm": "PPO (MlpPolicy, Stable-Baselines3, CPU)",
+  "data_leakage_policy": {
+    "reward_tuning_dataset": "testgenevallite",
+    "training_dataset": "testgeneval",
+    "excluded_external_test_datasets": [
+      "humaneval",
+      "67_Phython_Code_Small_DataSet"
+    ]
+  },
+  "stage_a_reward_tuning": {
+    "dataset": "testgenevallite",
+    "extracted_function_count": 30,
+    "selected_config": {
+      "name": "coverage_heavy",
+      "line_weight": 12.0,
+      "branch_weight": 4.0,
+      "completion_bonus": 3.0,
+      "repeat_penalty": 0.2,
+      "error_penalty": 0.5
+    },
+    "experiments": [
+      {
+        "config": {
+          "name": "coverage_heavy",
+          "line_weight": 12.0,
+          "branch_weight": 4.0,
+          "completion_bonus": 3.0,
+          "repeat_penalty": 0.2,
+          "error_penalty": 0.5
+        },
+        "tuning_timesteps": 2048,
+        "eval_mean_line_coverage": 50.33,
+        "eval_mean_reward": 5.3393,
+        "duration_seconds": 10.76
+      },
+      {
+        "config": {
+          "name": "balanced_branch",
+          "line_weight": 10.0,
+          "branch_weight": 8.0,
+          "completion_bonus": 4.0,
+          "repeat_penalty": 0.3,
+          "error_penalty": 0.6
+        },
+        "tuning_timesteps": 2048,
+        "eval_mean_line_coverage": 50.33,
+        "eval_mean_reward": 5.2077,
+        "duration_seconds": 6.39
+      },
+      {
+        "config": {
+          "name": "strict_efficiency",
+          "line_weight": 8.0,
+          "branch_weight": 6.0,
+          "completion_bonus": 5.0,
+          "repeat_penalty": 0.5,
+          "error_penalty": 0.8
+        },
+        "tuning_timesteps": 2048,
+        "eval_mean_line_coverage": 47.99,
+        "eval_mean_reward": -0.323,
+        "duration_seconds": 6.46
+      }
+    ]
+  },
+  "stage_b_main_training": {
+    "dataset": "testgeneval",
+    "extracted_function_count": 45,
+    "total_timesteps": 16384,
+    "episodes_completed": 819,
+    "training_duration_seconds": 49.2,
+    "final_eval_mean_line_coverage": 34.93,
+    "final_eval_mean_reward": 1.0802,
+    "learning_curve": [
+      {
+        "timesteps": 2048,
+        "episodes": 102,
+        "mean_reward_last_25": 3.3522,
+        "mean_line_coverage_last_25": 50.25
+      },
+      {
+        "timesteps": 4096,
+        "episodes": 204,
+        "mean_reward_last_25": 3.0543,
+        "mean_line_coverage_last_25": 47.41
+      },
+      {
+        "timesteps": 6144,
+        "episodes": 307,
+        "mean_reward_last_25": 1.8821,
+        "mean_line_coverage_last_25": 40.48
+      },
+      {
+        "timesteps": 8192,
+        "episodes": 409,
+        "mean_reward_last_25": 2.1334,
+        "mean_line_coverage_last_25": 45.47
+      },
+      {
+        "timesteps": 10240,
+        "episodes": 512,
+        "mean_reward_last_25": 1.6328,
+        "mean_line_coverage_last_25": 40.36
+      },
+      {
+        "timesteps": 12288,
+        "episodes": 614,
+        "mean_reward_last_25": 2.1031,
+        "mean_line_coverage_last_25": 42.74
+      },
+      {
+        "timesteps": 14336,
+        "episodes": 716,
+        "mean_reward_last_25": 2.5811,
+        "mean_line_coverage_last_25": 46.57
+      },
+      {
+        "timesteps": 16384,
+        "episodes": 819,
+        "mean_reward_last_25": 1.009,
+        "mean_line_coverage_last_25": 38.29
+      }
+    ]
+  },
+  "model_path": "C:\\Users\\Bedirhan\\Desktop\\Yazilim Sinama\\rl-testcase-project\\backend\\models\\ppo_testgen.zip"
+}

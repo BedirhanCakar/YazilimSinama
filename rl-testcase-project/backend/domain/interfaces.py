@@ -10,6 +10,7 @@ from backend.domain.entities import (
     DatasetSummary,
     GraphAnalysisResult,
     MutationEvaluationResult,
+    RLGenerationResult,
 )
 
 
@@ -110,3 +111,13 @@ class AnalysisRepositoryInterface(ABC):
         external_id: str | None = None,
     ) -> int:
         """Persist a mutation evaluation run and return its run_id."""
+
+    @abstractmethod
+    def save_rl_generation(
+        self,
+        source_code: str,
+        result: RLGenerationResult,
+        dataset_name: str | None = None,
+        external_id: str | None = None,
+    ) -> int:
+        """Persist a live RL test generation run and return its run_id."""

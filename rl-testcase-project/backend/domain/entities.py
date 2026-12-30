@@ -213,3 +213,43 @@ class FullEvaluationResult:
     mutation: MutationEvaluationResult
     total_execution_time_ms: float = 0.0
     error: str | None = None
+
+
+@dataclass(frozen=True)
+class RLStepHistoryItem:
+    """Single step trace recorded during live PPO test generation."""
+
+    step: int
+    action: int
+    action_name: str
+    args_repr: str
+    new_lines: int
+    new_arcs: int
+    cumulative_line_coverage: float
+    cumulative_branch_coverage: float
+    reward: float
+
+
+@dataclass(frozen=True)
+class RLGenerationResult:
+    """Result of live RL (PPO) test case generation verified via SubprocessTestRunner."""
+
+    valid: bool
+    timed_out: bool = False
+    function_name: str | None = None
+    generated_test_code: str = ""
+    step_history: list[RLStepHistoryItem] = field(default_factory=list)
+    line_coverage: float = 0.0
+    branch_coverage: float = 0.0
+    total_lines: int = 0
+    covered_lines: int = 0
+    missed_lines: int = 0
+    covered_line_numbers: list[int] = field(default_factory=list)
+    missed_line_numbers: list[int] = field(default_factory=list)
+    total_tests: int = 0
+    passed_tests: int = 0
+    failed_tests: int = 0
+    compilation_rate: float = 0.0
+    execution_time_ms: float = 0.0
+    mutation_score: float | None = None
+    error: str | None = None
