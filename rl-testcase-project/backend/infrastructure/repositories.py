@@ -5,7 +5,12 @@ import json
 from dataclasses import asdict
 from datetime import datetime, timezone
 
-from backend.domain.entities import CodeMetricsResult, GraphAnalysisResult
+from backend.domain.entities import (
+    CodeMetricsResult,
+    CoverageEvaluationResult,
+    GraphAnalysisResult,
+    MutationEvaluationResult,
+)
 from backend.domain.interfaces import AnalysisRepositoryInterface
 from backend.infrastructure.database import DatabaseManager
 
@@ -160,6 +165,108 @@ class SQLiteAnalysisRepository(AnalysisRepositoryInterface):
                         result.halstead_volume,
                         result.cyclomatic_complexity,
                         result.maintainability_index,
+                    ),
+                )
+            return run_id
+
+    def save_coverage_evaluation(
+        self,
+        source_code: str,
+        result: CoverageEvaluationResult,
+        dataset_name: str | None = None,
+        external_id: str | None = None,
+    ) -> int:
+        now = datetime.now(timezone.utc).isoformat()
+        code_hash = _hash_code(source_code)
+        status = "timeout" if result.timed_out else ("success" if result.valid else "error")
+
+        with self._db.get_connection() as conn:
+            sample_id = self._resolve_sample_id(conn, source_code, dataset_name, external_id)
+            cur = conn.execute(
+                """
+                INSERT INTO analysis_runs (sample_id, analysis_type, code_hash, status, error_message, created_at)
+                VALUES (?, 'coverage', ?, ?, ?, ?)
+                """,
+                (sample_id, code_hash, status, result.error, now),
+            )
+            run_id = int(cur.lastrowid)
+
+            if result.valid:
+                conn.execute(
+                    """
+                    INSERT INTO coverage_results (
+                        run_id, total_lines, covered_lines, missed_lines,
+                        line_coverage, branch_coverage, total_branches, covered_branches,
+                        total_tests, passed_tests, failed_tests, error_tests,
+                        execution_time_ms, covered_lines_json, missed_lines_json, function_tree_json
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        run_id,
+                        result.total_lines,
+                        result.covered_lines,
+                        result.missed_lines,
+                        result.line_coverage,
+                        result.branch_coverage,
+                        result.total_branches,
+                        result.covered_branches,
+                        result.total_tests,
+                        result.passed_tests,
+                        result.failed_tests,
+                        result.error_tests,
+                        result.execution_time_ms,
+                        json.dumps(result.covered_line_numbers),
+                        json.dumps(result.missed_line_numbers),
+                        json.dumps([asdict(f) for f in result.function_tree], ensure_ascii=False),
+                    ),
+                )
+            return run_id
+
+    def save_mutation_evaluation(
+        self,
+        source_code: str,
+        result: MutationEvaluationResult,
+        dataset_name: str | None = None,
+        external_id: str | None = None,
+    ) -> int:
+        now = datetime.now(timezone.utc).isoformat()
+        code_hash = _hash_code(source_code)
+        status = "timeout" if result.timed_out else ("success" if result.valid else "error")
+
+        with self._db.get_connection() as conn:
+            sample_id = self._resolve_sample_id(conn, source_code, dataset_name, external_id)
+            cur = conn.execute(
+                """
+                INSERT INTO analysis_runs (sample_id, analysis_type, code_hash, status, error_message, created_at)
+                VALUES (?, 'mutation', ?, ?, ?, ?)
+                """,
+                (sample_id, code_hash, status, result.error, now),
+            )
+            run_id = int(cur.lastrowid)
+
+            if result.valid:
+                conn.execute(
+                    """
+                    INSERT INTO mutation_results (
+                        run_id, compilation_rate, compiled_tests, total_test_functions,
+                        total_mutants, killed_mutants, survived_mutants, timeout_mutants,
+                        mutation_score, execution_time_ms, mutants_json
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        run_id,
+                        result.compilation_rate,
+                        result.compiled_tests,
+                        result.total_test_functions,
+                        result.total_mutants,
+                        result.killed_mutants,
+                        result.survived_mutants,
+                        result.timeout_mutants,
+                        result.mutation_score,
+                        result.execution_time_ms,
+                        json.dumps([asdict(m) for m in result.mutants], ensure_ascii=False),
                     ),
                 )
             return run_id

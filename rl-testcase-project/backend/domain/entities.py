@@ -104,3 +104,112 @@ class CodeMetricsResult:
     maintainability_index: float = 0.0
     blocks: list[FunctionComplexity] = field(default_factory=list)
     error: str | None = None
+
+
+@dataclass(frozen=True)
+class FunctionCoverageItem:
+    """Function/class/method-level coverage entry for the coverage tree."""
+
+    name: str
+    node_type: str  # "function", "method", "class"
+    start_line: int
+    end_line: int
+    total_lines: int
+    covered_lines: int
+    missed_lines: int
+    line_coverage: float
+    covered_line_numbers: list[int] = field(default_factory=list)
+    missed_line_numbers: list[int] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class CoverageEvaluationResult:
+    """US-3 / US-4: Real coverage.py (branch=True) and pytest execution result."""
+
+    valid: bool
+    timed_out: bool = False
+    total_lines: int = 0
+    covered_lines: int = 0
+    missed_lines: int = 0
+    covered_line_numbers: list[int] = field(default_factory=list)
+    missed_line_numbers: list[int] = field(default_factory=list)
+    line_coverage: float = 0.0
+    branch_coverage: float = 0.0
+    total_branches: int = 0
+    covered_branches: int = 0
+    function_tree: list[FunctionCoverageItem] = field(default_factory=list)
+    total_tests: int = 0
+    passed_tests: int = 0
+    failed_tests: int = 0
+    error_tests: int = 0
+    execution_time_ms: float = 0.0
+    stdout: str = ""
+    stderr: str = ""
+    error: str | None = None
+
+
+@dataclass(frozen=True)
+class CompilationCheckItem:
+    """Per-test-function compilation check result."""
+
+    name: str
+    lineno: int
+    compiled: bool
+    error: str | None = None
+
+
+@dataclass(frozen=True)
+class CompilationRateResult:
+    """US-5: Real AST + compile() compilation rate across test functions."""
+
+    valid: bool
+    total_tests: int = 0
+    compiled_tests: int = 0
+    failed_tests: int = 0
+    compilation_rate: float = 0.0
+    details: list[CompilationCheckItem] = field(default_factory=list)
+    error: str | None = None
+
+
+@dataclass(frozen=True)
+class MutantDetail:
+    """Single deterministic AST mutant execution result."""
+
+    mutant_id: int
+    lineno: int
+    operator: str
+    original: str
+    mutated: str
+    status: str  # "killed", "survived", "timeout"
+    execution_time_ms: float = 0.0
+
+
+@dataclass(frozen=True)
+class MutationEvaluationResult:
+    """US-5: Real AST-based mutation testing + compilation rate result."""
+
+    valid: bool
+    timed_out: bool = False
+    compilation_rate: float = 0.0
+    compiled_tests: int = 0
+    total_test_functions: int = 0
+    total_mutants: int = 0
+    killed_mutants: int = 0
+    survived_mutants: int = 0
+    timeout_mutants: int = 0
+    mutation_score: float = 0.0
+    execution_time_ms: float = 0.0
+    mutants: list[MutantDetail] = field(default_factory=list)
+    compilation_details: list[CompilationCheckItem] = field(default_factory=list)
+    error: str | None = None
+
+
+@dataclass(frozen=True)
+class FullEvaluationResult:
+    """Combined US-3, US-4, US-5 evaluation output in one response."""
+
+    valid: bool
+    coverage: CoverageEvaluationResult
+    mutation: MutationEvaluationResult
+    total_execution_time_ms: float = 0.0
+    error: str | None = None

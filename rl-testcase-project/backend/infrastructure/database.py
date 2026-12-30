@@ -66,6 +66,41 @@ CREATE TABLE IF NOT EXISTS metric_results (
     maintainability_index REAL NOT NULL,
     FOREIGN KEY (run_id) REFERENCES analysis_runs(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS coverage_results (
+    run_id INTEGER PRIMARY KEY,
+    total_lines INTEGER NOT NULL,
+    covered_lines INTEGER NOT NULL,
+    missed_lines INTEGER NOT NULL,
+    line_coverage REAL NOT NULL,
+    branch_coverage REAL NOT NULL,
+    total_branches INTEGER NOT NULL,
+    covered_branches INTEGER NOT NULL,
+    total_tests INTEGER NOT NULL,
+    passed_tests INTEGER NOT NULL,
+    failed_tests INTEGER NOT NULL,
+    error_tests INTEGER NOT NULL,
+    execution_time_ms REAL NOT NULL,
+    covered_lines_json TEXT NOT NULL,
+    missed_lines_json TEXT NOT NULL,
+    function_tree_json TEXT NOT NULL,
+    FOREIGN KEY (run_id) REFERENCES analysis_runs(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS mutation_results (
+    run_id INTEGER PRIMARY KEY,
+    compilation_rate REAL NOT NULL,
+    compiled_tests INTEGER NOT NULL,
+    total_test_functions INTEGER NOT NULL,
+    total_mutants INTEGER NOT NULL,
+    killed_mutants INTEGER NOT NULL,
+    survived_mutants INTEGER NOT NULL,
+    timeout_mutants INTEGER NOT NULL,
+    mutation_score REAL NOT NULL,
+    execution_time_ms REAL NOT NULL,
+    mutants_json TEXT NOT NULL,
+    FOREIGN KEY (run_id) REFERENCES analysis_runs(id) ON DELETE CASCADE
+);
 """
 
 

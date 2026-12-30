@@ -1,21 +1,29 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+import time
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from backend.api.schemas import (
     AnalyzeCodeRequest,
     CodeMetricsResponse,
+    CoverageEvaluationResponse,
     DatasetItemResponse,
     DatasetSummaryResponse,
+    EvaluateRequest,
+    FullEvaluationResponse,
     GraphAnalysisResponse,
+    MutationEvaluationResponse,
 )
+from backend.application.coverage_service import CoverageEvaluationService
 from backend.application.dataset_service import DatasetService
 from backend.application.graph_service import AstGraphService
 from backend.application.metrics_service import RadonMetricsService
+from backend.application.mutation_service import MutationEvaluationService
 from backend.infrastructure.database import DatabaseManager
 from backend.infrastructure.datasets.factory import DatasetReaderFactory
+from backend.infrastructure.execution.subprocess_runner import SubprocessTestRunner
 from backend.infrastructure.repositories import SQLiteAnalysisRepository
 
 router = APIRouter(prefix="/api", tags=["analysis"])
@@ -41,6 +49,24 @@ def get_metrics_service(
     repo: SQLiteAnalysisRepository = Depends(get_repository),
 ) -> RadonMetricsService:
     return RadonMetricsService(repository=repo)
+
+
+def get_coverage_service(
+    repo: SQLiteAnalysisRepository = Depends(get_repository),
+) -> CoverageEvaluationService:
+    return CoverageEvaluationService(
+        runner=SubprocessTestRunner(timeout_seconds=3.0),
+        repository=repo,
+    )
+
+
+def get_mutation_service(
+    repo: SQLiteAnalysisRepository = Depends(get_repository),
+) -> MutationEvaluationService:
+    return MutationEvaluationService(
+        runner=SubprocessTestRunner(timeout_seconds=3.0),
+        repository=repo,
+    )
 
 
 @router.get("/datasets", response_model=list[DatasetSummaryResponse])
@@ -106,3 +132,68 @@ def analyze_metrics(
         external_id=payload.external_id,
     )
     return CodeMetricsResponse(**asdict(result))
+
+
+@router.post("/evaluate/coverage", response_model=CoverageEvaluationResponse)
+def evaluate_coverage(
+    payload: EvaluateRequest,
+    service: CoverageEvaluationService = Depends(get_coverage_service),
+) -> CoverageEvaluationResponse:
+    result = service.evaluate(
+        source_code=payload.source_code,
+        test_code=payload.test_code,
+        entry_point=payload.entry_point,
+        dataset_name=payload.dataset_name,
+        external_id=payload.external_id,
+    )
+    return CoverageEvaluationResponse(**asdict(result))
+
+
+@router.post("/evaluate/mutation", response_model=MutationEvaluationResponse)
+def evaluate_mutation(
+    payload: EvaluateRequest,
+    service: MutationEvaluationService = Depends(get_mutation_service),
+) -> MutationEvaluationResponse:
+    result = service.evaluate(
+        source_code=payload.source_code,
+        test_code=payload.test_code,
+        entry_point=payload.entry_point,
+        max_mutants=payload.max_mutants,
+        dataset_name=payload.dataset_name,
+        external_id=payload.external_id,
+    )
+    return MutationEvaluationResponse(**asdict(result))
+
+
+@router.post("/evaluate/full", response_model=FullEvaluationResponse)
+def evaluate_full(
+    payload: EvaluateRequest,
+    coverage_service: CoverageEvaluationService = Depends(get_coverage_service),
+    mutation_service: MutationEvaluationService = Depends(get_mutation_service),
+) -> FullEvaluationResponse:
+    start_t = time.perf_counter()
+    cov_result = coverage_service.evaluate(
+        source_code=payload.source_code,
+        test_code=payload.test_code,
+        entry_point=payload.entry_point,
+        dataset_name=payload.dataset_name,
+        external_id=payload.external_id,
+    )
+    mut_result = mutation_service.evaluate(
+        source_code=payload.source_code,
+        test_code=payload.test_code,
+        entry_point=payload.entry_point,
+        max_mutants=payload.max_mutants,
+        dataset_name=payload.dataset_name,
+        external_id=payload.external_id,
+    )
+    total_ms = round((time.perf_counter() - start_t) * 1000.0, 4)
+    overall_valid = cov_result.valid and mut_result.valid
+    error_msg = cov_result.error or mut_result.error
+    return FullEvaluationResponse(
+        valid=overall_valid,
+        coverage=CoverageEvaluationResponse(**asdict(cov_result)),
+        mutation=MutationEvaluationResponse(**asdict(mut_result)),
+        total_execution_time_ms=total_ms,
+        error=error_msg,
+    )

@@ -4,10 +4,12 @@ from abc import ABC, abstractmethod
 
 from backend.domain.entities import (
     CodeMetricsResult,
+    CoverageEvaluationResult,
     DatasetItem,
     DatasetRole,
     DatasetSummary,
     GraphAnalysisResult,
+    MutationEvaluationResult,
 )
 
 
@@ -88,3 +90,23 @@ class AnalysisRepositoryInterface(ABC):
         external_id: str | None = None,
     ) -> int:
         """Persist a metrics analysis run and return its run_id."""
+
+    @abstractmethod
+    def save_coverage_evaluation(
+        self,
+        source_code: str,
+        result: CoverageEvaluationResult,
+        dataset_name: str | None = None,
+        external_id: str | None = None,
+    ) -> int:
+        """Persist a coverage evaluation run and return its run_id."""
+
+    @abstractmethod
+    def save_mutation_evaluation(
+        self,
+        source_code: str,
+        result: MutationEvaluationResult,
+        dataset_name: str | None = None,
+        external_id: str | None = None,
+    ) -> int:
+        """Persist a mutation evaluation run and return its run_id."""
