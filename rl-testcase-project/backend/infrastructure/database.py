@@ -1,0 +1,116 @@
+from __future__ import annotations
+
+import sqlite3
+import threading
+from pathlib import Path
+
+
+DEFAULT_DB_PATH = Path(__file__).resolve().parents[1] / "app.db"
+
+
+SCHEMA_SQL = """
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS datasets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    role TEXT NOT NULL,
+    file_path TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS code_samples (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    dataset_id INTEGER NOT NULL,
+    external_id TEXT NOT NULL,
+    entry_point TEXT,
+    code_hash TEXT NOT NULL,
+    source_code TEXT NOT NULL,
+    FOREIGN KEY (dataset_id) REFERENCES datasets(id) ON DELETE CASCADE,
+    UNIQUE(dataset_id, external_id)
+);
+
+CREATE TABLE IF NOT EXISTS analysis_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sample_id INTEGER,
+    analysis_type TEXT NOT NULL,
+    code_hash TEXT NOT NULL,
+    status TEXT NOT NULL,
+    error_message TEXT,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (sample_id) REFERENCES code_samples(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS graph_results (
+    run_id INTEGER PRIMARY KEY,
+    node_count INTEGER NOT NULL,
+    edge_count INTEGER NOT NULL,
+    graph_json TEXT NOT NULL,
+    FOREIGN KEY (run_id) REFERENCES analysis_runs(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS metric_results (
+    run_id INTEGER PRIMARY KEY,
+    loc INTEGER NOT NULL,
+    lloc INTEGER NOT NULL,
+    sloc INTEGER NOT NULL,
+    comments INTEGER NOT NULL,
+    multi INTEGER NOT NULL,
+    blank INTEGER NOT NULL,
+    halstead_difficulty REAL NOT NULL,
+    halstead_effort REAL NOT NULL,
+    halstead_length INTEGER NOT NULL,
+    halstead_time REAL NOT NULL,
+    halstead_vocabulary INTEGER NOT NULL,
+    halstead_volume REAL NOT NULL,
+    cyclomatic_complexity REAL NOT NULL,
+    maintainability_index REAL NOT NULL,
+    FOREIGN KEY (run_id) REFERENCES analysis_runs(id) ON DELETE CASCADE
+);
+"""
+
+
+class DatabaseManager:
+    """Thread-safe Singleton managing normalized (3NF) SQLite connections."""
+
+    _instance: DatabaseManager | None = None
+    _lock = threading.Lock()
+
+    def __new__(cls, db_path: Path | str | None = None) -> DatabaseManager:
+        with cls._lock:
+            if cls._instance is None:
+                instance = super().__new__(cls)
+                instance._db_path = Path(db_path) if db_path else DEFAULT_DB_PATH
+                instance._initialized = False
+                cls._instance = instance
+            elif db_path is not None and Path(db_path) != cls._instance._db_path:
+                cls._instance._db_path = Path(db_path)
+                cls._instance._initialized = False
+        return cls._instance
+
+    @classmethod
+    def reset_for_tests(cls, db_path: Path | str) -> DatabaseManager:
+        """Re-point Singleton to an isolated test database."""
+        with cls._lock:
+            cls._instance = None
+        manager = cls(db_path=db_path)
+        manager.initialize()
+        return manager
+
+    @property
+    def db_path(self) -> Path:
+        return self._db_path
+
+    def get_connection(self) -> sqlite3.Connection:
+        self._db_path.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(str(self._db_path), check_same_thread=False)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON;")
+        return conn
+
+    def initialize(self) -> None:
+        with self._lock:
+            if self._initialized and self._db_path.exists():
+                return
+            with self.get_connection() as conn:
+                conn.executescript(SCHEMA_SQL)
+            self._initialized = True
